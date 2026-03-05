@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmos WebXR | Ultramarine Void</title>
+    <!-- A-Frame Library -->
+    <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+    <!-- Teleport Controls -->
+    <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-cursor-teleport@1.5.0/dist/aframe-cursor-teleport-component.min.js"></script>
+    
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000105; font-family: 'Segoe UI', sans-serif; }
+        #loading-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #001233 0%, #000 100%); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 9999; color: #4CC3D9;
+        }
+        .instructions {
+            position: absolute; bottom: 20px; left: 20px; background: rgba(0, 5, 20, 0.85);
+            color: #fff; padding: 15px; border-radius: 8px; pointer-events: none;
+            max-width: 300px; font-size: 14px; border: 1px solid #0044ff;
+        }
+        .ui-overlay {
+            position: absolute; top: 20px; right: 20px; z-index: 100;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        button {
+            padding: 12px 24px; cursor: pointer; background: #0044ff; border: none;
+            border-radius: 4px; font-weight: bold; color: #fff; transition: background 0.2s;
+        }
+        button:hover { background: #4488ff; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="loading-screen">
+        <h1 style="letter-spacing: 6px; color: #4CC3D9;">ULTRAMARINE VOID</h1>
+        <p id="loading-text">Synchronizing Universal Time...</p>
+        <button id="start-btn" class="hidden">INITIATE MISSION</button>
+    </div>
+
+    <div class="ui-overlay">
+        <button onclick="toggleAudio()">Space Ambiance</button>
+    </div>
+
+    <div class="instructions">
+        <strong>Exploration Guide:</strong><br>
+        • Thumbstick: Move / Trigger: Teleport<br>
+        • <strong>Orrery Controls:</strong> Click buttons at the desk to speed up or slow down the universe.
+    </div>
+
+    <script>
+        // Starfield Component
+        AFRAME.registerComponent('starfield', {
+            schema: { count: {type: 'int', default: 4000}, radius: {type: 'number', default: 80} },
+            init: function () {
+                const geometry = new THREE.BufferGeometry();
+                const vertices = [];
+                for (let i = 0; i < this.data.count; i++) {
+                    const x = (Math.random() - 0.5) * this.data.radius * 2;
+                    const y = (Math.random() - 0.5) * this.data.radius * 2;
+                    const z = (Math.random() - 0.5) * this.data.radius * 2;
+                    vertices.push(x, y, z);
+                }
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                const material = new THREE.PointsMaterial({ color: 0x4488ff, size: 0.08, transparent: true, opacity: 0.8 });
+                this.el.setObject3D('mesh', new THREE.Points(geometry, material));
+            }
+        });
+
+        // Global Time State for Interactive Orrery
+        let universalSpeed = 1.0;
+
+        // Enhanced Planet Rotation & Orbit Component
+        AFRAME.registerComponent('celestial-orbit', {
+            schema: { speed: {type: 'number', default: 1}, radius: {type: 'number', default: 5} },
+            init: function() { this.angle = Math.random() * Math.PI * 2; },
+            tick: function (t, dt) {
+                // Incorporate universal speed multiplier
+                this.angle += (this.data.speed * universalSpeed * dt) / 10000;
+                this.el.object3D.position.x = Math.cos(this.angle) * this.data.radius;
+                this.el.object3D.position.z = Math.sin(this.angle) * this.data.radius;
+                this.el.object3D.rotation.y += (dt * universalSpeed) / 2000;
+            }
+        });
+
+        // Control Panel Interaction
+        AFRAME.registerComponent('speed-control', {
+            schema: { factor: {type: 'number'} },
+            init: function() {
+                this.el.addEventListener('click', () => {
+                    universalSpeed = Math.max(0, universalSpeed + this.data.factor);
+                    const label = document.querySelector('#speed-label');
+                    if (label) label.setAttribute('value', 'TIME SCALE: ' + universalSpeed.toFixed(1) + 'X');
+                });
+            }
+        });
+
+        function toggleAudio() {
+            let ambiance = document.querySelector('#ambiance');
+            if (ambiance && ambiance.components.sound) {
+                if(!ambiance.components.sound.isPlaying) ambiance.components.sound.playSound();
+                else ambiance.components.sound.pauseSound();
+            }
+        }
+
+        window.onload = () => {
+            document.getElementById('start-btn').classList.remove('hidden');
+            document.getElementById('start-btn').onclick = () => {
+                document.getElementById('loading-screen').classList.add('hidden');
+                toggleAudio();
+            };
+        };
+    </script>
+
+    <a-scene renderer="antialias: true; colorManagement: true;" 
+             cursor="rayOrigin: mouse" 
+             raycaster="objects: .interactable"
+             fog="type: linear; color: #000105; near: 10; far: 60">
+
+        <a-assets>
+            <img id="tex-earth" src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/planets/earth_atmos_2048.jpg" crossorigin="anonymous">
+            <img id="tex-mars" src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/planets/mars_1k_color.jpg" crossorigin="anonymous">
+            <img id="nebula-bg" src="https://images-assets.nasa.gov/image/PIA23402/PIA23402~orig.jpg" crossorigin="anonymous">
+            
+            <a-mixin id="planet-ring" geometry="primitive: torus; radius: 1.5; tube: 0.02; arc: 360" material="color: #88aaff; opacity: 0.4; transparent: true"></a-mixin>
+            <a-mixin id="yellow-spot" light="type: spot; color: #FDB813; intensity: 0.8; distance: 10; angle: 40; penumbra: 0.5"></a-mixin>
+            <a-mixin id="ctrl-btn" geometry="primitive: box; width: 0.3; height: 0.1; depth: 0.2" class="interactable"></a-mixin>
+        </a-assets>
+
+        <!-- Player Rig -->
+        <a-entity id="rig" position="0 0 0" movement-controls="speed: 0.15;">
+            <a-entity camera position="0 1.6 0" look-controls>
+                <a-cursor color="#0044ff" raycaster="objects: .interactable"></a-cursor>
+            </a-entity>
+            <a-entity oculus-touch-controls="hand: left" teleport-controls="button: trigger; cameraRig: #rig;"></a-entity>
+            <a-entity oculus-touch-controls="hand: right" teleport-controls="button: trigger; cameraRig: #rig;"></a-entity>
+        </a-entity>
+
+        <!-- ATMOSPHERE -->
+        <a-sky color="#000"></a-sky>
+        <a-entity starfield="count: 5000; radius: 80"></a-entity>
+
+        <!-- NEBULA CLOUD (Volumetric Effect) -->
+        <a-entity position="0 0 -20">
+            <a-sphere radius="15" material="color: #0011ff; opacity: 0.05; transparent: true; side: double; shader: standard; roughness: 1"></a-sphere>
+            <a-sphere radius="10" position="5 2 0" material="color: #6600ff; opacity: 0.03; transparent: true; side: double"></a-sphere>
+        </a-entity>
+
+        <!-- CENTRAL BLUE SUN -->
+        <a-entity position="0 4 0">
+            <a-sphere radius="2.5" material="shader: standard; emissive: #0011ff; emissiveIntensity: 3; color: #0000ff; opacity: 0.9; transparent: true"></a-sphere>
+            <a-light type="point" color="#4466ff" intensity="2.5" distance="50" castShadow="false"></a-light>
+            <a-light type="ambient" color="#000033" intensity="0.5"></a-light>
+        </a-entity>
+
+        <!-- THE PULSAR (Distant High-Energy Exhibit) -->
+        <a-entity position="40 10 -40" animation="property: rotation; to: 0 0 360; loop: true; dur: 500; easing: linear">
+            <a-sphere radius="1" material="color: #fff; emissive: #fff; emissiveIntensity: 5"></a-sphere>
+            <!-- Jet Beams -->
+            <a-cone height="60" radius-bottom="4" radius-top="0.1" position="0 31 0" material="color: #4488ff; opacity: 0.3; transparent: true"></a-cone>
+            <a-cone height="60" radius-bottom="4" radius-top="0.1" position="0 -31 0" rotation="180 0 0" material="color: #4488ff; opacity: 0.3; transparent: true"></a-cone>
+            <a-light type="point" color="#00ffff" intensity="2" distance="30"></a-light>
+        </a-entity>
+
+        <!-- MAIN HALL & CONTROLS -->
+        <a-entity id="main-hall">
+            <a-circle rotation="-90 0 0" radius="10" material="color: #050510; metalness: 0.9; roughness: 0.1"></a-circle>
+            
+            <!-- Information Desk / Orrery Controls -->
+            <a-entity position="0 0 6">
+                <a-box width="4" height="1" depth="1.2" material="color: #111; emissive: #0044ff; emissiveIntensity: 0.2"></a-box>
+                <a-text id="speed-label" value="TIME SCALE: 1.0X" align="center" position="0 1.2 0" width="4" color="#4CC3D9"></a-text>
+                
+                <!-- Speed Up Button -->
+                <a-entity mixin="ctrl-btn" position="0.5 1 0.3" material="color: #00ff00" speed-control="factor: 0.5">
+                    <a-text value="+" align="center" position="0 0.1 0" scale="0.5 0.5 0.5"></a-text>
+                </a-entity>
+                
+                <!-- Slow Down Button -->
+                <a-entity mixin="ctrl-btn" position="-0.5 1 0.3" material="color: #ff0000" speed-control="factor: -0.5">
+                    <a-text value="-" align="center" position="0 0.1 0" scale="0.5 0.5 0.5"></a-text>
+                </a-entity>
+                
+                <a-text value="ORRERY TEMPORAL CONTROLS" align="center" position="0 0.6 0.61" scale="0.6 0.6 0.6" color="#4CC3D9"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- REVOLVING PLANETS -->
+        <!-- Saturn (Detailed Rings) -->
+        <a-entity celestial-orbit="radius: 20; speed: 0.4">
+            <a-sphere radius="1.2" material="color: #ddccaa; metalness: 0.2; roughness: 0.8"></a-sphere>
+            <a-entity rotation="80 0 0">
+                <a-torus radius="1.8" tube="0.05" material="color: #aa9988; opacity: 0.6; transparent: true"></a-torus>
+                <a-torus radius="2.1" tube="0.03" material="color: #887766; opacity: 0.4; transparent: true"></a-torus>
+            </a-entity>
+            <a-entity mixin="yellow-spot" position="0 4 0" rotation="-90 0 0"></a-entity>
+        </a-entity>
+
+        <!-- Uranus -->
+        <a-entity celestial-orbit="radius: 14; speed: 0.7">
+            <a-sphere radius="0.8" material="color: #aaddff; opacity: 0.9; transparent: true"></a-sphere>
+            <a-entity rotation="0 0 90">
+                <a-torus radius="1.3" tube="0.02" material="color: #ffffff; opacity: 0.5; transparent: true"></a-torus>
+            </a-entity>
+            <a-entity mixin="yellow-spot" position="0 3 0" rotation="-90 0 0"></a-entity>
+        </a-entity>
+
+        <!-- Earth & Moon -->
+        <a-entity celestial-orbit="radius: 7; speed: 1.2">
+            <a-sphere radius="0.5" src="#tex-earth"></a-sphere>
+            <a-entity position="1 0.5 0" animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear">
+                <a-sphere radius="0.1" material="color: #888"></a-sphere>
+            </a-entity>
+            <a-entity mixin="yellow-spot" position="0 2 0" rotation="-90 0 0"></a-entity>
+        </a-entity>
+
+        <!-- Jupiter -->
+        <a-entity celestial-orbit="radius: 28; speed: 0.2">
+            <a-sphere radius="2.5" material="color: #eebb99; roughness: 0.9"></a-sphere>
+            <a-entity mixin="yellow-spot" position="0 6 0" rotation="-90 0 0" light="intensity: 1.5; distance: 20"></a-entity>
+        </a-entity>
+
+        <!-- Audio -->
+        <a-entity id="ambiance" 
+                  sound="src: url(https://cdn.aframe.io/basic-guide/audio/backgroundnoise.wav); loop: true; volume: 0.15; poolSize: 1">
+        </a-entity>
+
+    </a-scene>
+
+</body>
+</html>
